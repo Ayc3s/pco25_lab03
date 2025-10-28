@@ -18,7 +18,7 @@ void Ambulance::run() {
 
     while (true) {
         clock->worker_wait_day_start();
-        if (false /* TODO condition d'arrêt */) break;
+        if (PcoThread::thisThread()->stopRequested()) break;
 
         sendPatients();
 
@@ -36,11 +36,24 @@ void Ambulance::sendPatients() {
 
     // TODO
 
+    // je veux savoir d'abord si je peux payer l'ambulancier
+    const int salary = getEmployeeSalary(EmployeeType::EmergencyStaff);
+
+    if (money >= nbEmployeesPaid) {
+        hospital->transfer(ItemType::SickPatient, nbPatientsToTransfer);
+        nbEmployeesPaid++;
+        money -= salary;
+        insurance->invoice(getCostPerService(ServiceType::Transport), this);
+    }
 }
 
 void Ambulance::pay(int bill) {
 
     // TODO
+    // je capte pas encore trop si cette fonction pay permet a l'ambulance de recevoir de largent de l'assurance
+    // ou l'inverse. Mais j'ai l'impression que par rapport au graph c'est l'assurance qui paye. Donc quand j'envoie un
+    // patient je créer une facture chez eux du coup
+    money += bill;
 
 }
 

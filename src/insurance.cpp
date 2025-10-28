@@ -26,17 +26,25 @@ void Insurance::run() {
 
 void Insurance::receiveContributions() {
 
-    // TODO
+    money += INSURANCE_CONTRIBUTION;
 
 }
 
 void Insurance::invoice(int bill, Seller* who) {
 
     // TODO
+    unpaidBills.emplace_back(who, bill);
 
 }
 
 void Insurance::payBills() {
-
     // TODO
+
+    for (int i = 0; i < unpaidBills.size(); i++) {
+        if (money >= unpaidBills[i].second) {
+            unpaidBills[i].first->pay(unpaidBills[i].second);
+            unpaidBills.erase(unpaidBills.begin() + i);
+        }
+    }
+
 }
