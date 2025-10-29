@@ -2,6 +2,7 @@
 #include "costs.h"
 #include <pcosynchro/pcothread.h>
 
+static PcoMutex mutex;
 
 Insurance::Insurance(int uniqueId, int fund) : Seller(fund, uniqueId) {}
 
@@ -10,7 +11,7 @@ void Insurance::run() {
 
     while (true) {
         clock->worker_wait_day_start();
-        if (false /* TODO condition d'arrêt */) break;
+        if (PcoThread::thisThread()->stopRequested()) break;
 
         // Réception de la somme des cotisations journalières des assurés
         receiveContributions();
@@ -26,25 +27,34 @@ void Insurance::run() {
 
 void Insurance::receiveContributions() {
 
+    mutex.lock();
     money += INSURANCE_CONTRIBUTION;
-
+    mutex.unlock();
 }
 
 void Insurance::invoice(int bill, Seller* who) {
-
-    // TODO
+    mutex.lock();
     unpaidBills.emplace_back(who, bill);
-
+    mutex.unlock();
 }
 
 void Insurance::payBills() {
-    // TODO
+    std::vector<std::pair<Seller*, int>> toPay;
 
-    for (int i = 0; i < unpaidBills.size(); i++) {
-        if (money >= unpaidBills[i].second) {
-            unpaidBills[i].first->pay(unpaidBills[i].second);
-            unpaidBills.erase(unpaidBills.begin() + i);
+    mutex.lock();
+    for (auto& [seller, amount] : unpaidBills) {
+        if (money >= amount) {
+            money -= amount;
+            toPay.emplace_back(seller, amount);
+            amount = -1;
         }
     }
+    unpaidBills.erase(std::remove_if(unpaidBills.begin(), unpaidBills.end(),
+                                     [](const auto& p){ return p.second < 0; }),
+                      unpaidBills.end());
+    mutex.unlock();
 
+    for (auto& [seller, amount] : toPay) {
+        seller->pay(amount);
+    }
 }

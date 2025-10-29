@@ -3,6 +3,7 @@
 #include <pcosynchro/pcothread.h>
 #include <iostream>
 
+static PcoMutex mutex;
 
 Supplier::Supplier(int uniqueId, int fund, std::vector<ItemType> resourcesSupplied)
     : Seller(fund, uniqueId), resourcesSupplied(resourcesSupplied) {
@@ -16,7 +17,7 @@ void Supplier::run() {
 
     while (true) {
         clock->worker_wait_day_start();
-        if (false /* TODO condition d'arrêt */) break;
+        if (PcoThread::thisThread()->stopRequested()) break;
 
         attemptToProduceResource();
 
@@ -28,19 +29,41 @@ void Supplier::run() {
 
 void Supplier::attemptToProduceResource() {
 
-    // TODO
+    if (resourcesSupplied.empty()) return;
 
+    const int salary = getEmployeeSalary(EmployeeType::Supplier);
+
+    mutex.lock();
+    if (money < salary) return;
+
+    money -= salary;
+    nbEmployeesPaid +=1;
+    ItemType item = getRandomItemFromStock();
+
+    stocks[item] +=1;
+    mutex.unlock();
 }
 
 int Supplier::buy(ItemType it, int qty) {
 
-    // TODO
+    if (!sellsResource(it) || qty <=0) return 0;
+
+    int sold = 0;
+
+    mutex.lock();
+    int& st = stocks[it];
+    sold = std::min(qty,st);
+    st -= sold;
+    mutex.unlock();
+
+    return sold * getCostPerUnit(it);
 }
 
 void Supplier::pay(int bill) {
 
-    // TODO
-
+    mutex.lock();
+    money += bill;
+    mutex.unlock();
 }
 
 int Supplier::getMaterialCost() {

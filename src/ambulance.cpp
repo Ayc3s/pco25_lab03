@@ -3,6 +3,7 @@
 #include "costs.h"
 #include <pcosynchro/pcothread.h>
 
+static PcoMutex mutex;
 
 Ambulance::Ambulance(int id, int fund,
                      std::vector<ItemType> resourcesSupplied,
@@ -29,32 +30,50 @@ void Ambulance::run() {
 }
 
 void Ambulance::sendPatients() {
-    // Choisir un hôpital au hasard
-    auto* hospital = chooseRandomSeller(hospitals);
-    // Déterminer le nombre de patients à envoyer
+    if (hospitals.empty()) return;
+
     int nbPatientsToTransfer = 1 + rand() % 5;
+    int available = 0;
+    mutex.lock();
+    available = stocks[ItemType::SickPatient];
+    mutex.unlock();
+    if (available <= 0) return;
 
-    // TODO
-
-    // je veux savoir d'abord si je peux payer l'ambulancier
     const int salary = getEmployeeSalary(EmployeeType::EmergencyStaff);
+    mutex.lock();
+    if (money < salary) {
+        mutex.unlock();
+        return;
+    }
+    money -= salary;
+    nbEmployeesPaid += 1;
+    mutex.unlock();
 
-    if (money >= nbEmployeesPaid) {
-        hospital->transfer(ItemType::SickPatient, nbPatientsToTransfer);
-        nbEmployeesPaid++;
-        money -= salary;
-        insurance->invoice(getCostPerService(ServiceType::Transport), this);
+    Seller* hospital = chooseRandomSeller(hospitals);
+    int toSend = std::min(nbPatientsToTransfer, available);
+    int accepted = hospital->transfer(ItemType::SickPatient, toSend);
+
+    if (accepted > 0) {
+        mutex.lock();
+        stocks[ItemType::SickPatient] -= accepted;
+        mutex.unlock();
+
+        if (insurance) {
+            insurance->invoice(accepted * getCostPerService(ServiceType::Transport), this);
+        }
+    } else {
+        mutex.lock();
+        money += salary;
+        nbEmployeesPaid -= 1;
+        mutex.unlock();
     }
 }
 
+
 void Ambulance::pay(int bill) {
-
-    // TODO
-    // je capte pas encore trop si cette fonction pay permet a l'ambulance de recevoir de largent de l'assurance
-    // ou l'inverse. Mais j'ai l'impression que par rapport au graph c'est l'assurance qui paye. Donc quand j'envoie un
-    // patient je créer une facture chez eux du coup
+    mutex.lock();
     money += bill;
-
+    mutex.unlock();
 }
 
 void Ambulance::setHospitals(std::vector<Seller*> h) {

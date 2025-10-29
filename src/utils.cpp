@@ -1,7 +1,6 @@
 #include "utils.h"
 
 void endService(const std::vector<std::unique_ptr<PcoThread> > &threads) {
-    // TODO
     for (const auto& thread : threads) {
         if (thread) {
             thread->requestStop();

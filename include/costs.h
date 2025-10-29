@@ -17,5 +17,4 @@
 
 #define INSURANCE_CONTRIBUTION 10
 
-
 #endif // COSTS_H
