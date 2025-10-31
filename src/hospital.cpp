@@ -3,7 +3,6 @@
 #include "costs.h"
 #include <pcosynchro/pcothread.h>
 
-static PcoMutex mutex;
 
 Hospital::Hospital(int id, int fund, int maxBeds)
 : Seller(fund, id), maxBeds(maxBeds), nbNursingStaff(maxBeds) {
@@ -32,19 +31,19 @@ void Hospital::transferSickPatientsToClinic() {
     if (clinics.empty() || insurance == nullptr) return;
 
     int sendable = 0;
-    mutex.lock();
+    stockMutex.lock();
     sendable = stocks[ItemType::SickPatient];
-    if (sendable <= 0) { mutex.unlock(); return; }
+    if (sendable <= 0) { stockMutex.unlock(); return; }
     stocks[ItemType::SickPatient] = 0;
-    mutex.unlock();
+    stockMutex.unlock();
 
     Seller* c = chooseRandomSeller(clinics);
     int accepted = c->transfer(ItemType::SickPatient, sendable);
 
     if (accepted < sendable) {
-        mutex.lock();
+        stockMutex.lock();
         stocks[ItemType::SickPatient] += (sendable - accepted);
-        mutex.unlock();
+        stockMutex.unlock();
     }
 
     if (accepted > 0 && insurance != nullptr) {
@@ -55,12 +54,12 @@ void Hospital::transferSickPatientsToClinic() {
 
 void Hospital::updateRehab() {
     int leaving = 0;
-    mutex.lock();
+    stockMutex.lock();
     leaving = stocks[ItemType::RehabPatient];
-    if (leaving <= 0) { mutex.unlock(); return; }
+    if (leaving <= 0) { stockMutex.unlock(); return; }
     stocks[ItemType::RehabPatient] = 0;
     nbFreed += leaving;
-    mutex.unlock();
+    stockMutex.unlock();
 
     if (insurance != nullptr) {
         insurance->invoice(leaving * getCostPerService(ServiceType::Rehab), this);
@@ -69,26 +68,28 @@ void Hospital::updateRehab() {
 
 void Hospital::payNursingStaff() {
     const int salary = getEmployeeSalary(EmployeeType::NursingStaff);
-    mutex.lock();
+    moneyMutex.lock();
     money -= (nbNursingStaff * salary);
     nbEmployeesPaid += nbNursingStaff;
-    mutex.unlock();
+    moneyMutex.unlock();
 }
 
 void Hospital::pay(int bill) {
-    mutex.lock();
+    moneyMutex.lock();
     money += bill;
-    mutex.unlock();
+    moneyMutex.unlock();
 }
 
 int Hospital::transfer(ItemType what, int qty) {
     if (qty <= 0) return 0;
 
     int accepted = 0;
-    mutex.lock();
+    moneyMutex.lock();
+    stockMutex.lock();
     if (what == ItemType::SickPatient) {
         if (money <= 0) {
-            mutex.unlock();
+            stockMutex.unlock();
+            moneyMutex.unlock();
             return 0;
         }
 
@@ -96,14 +97,17 @@ int Hospital::transfer(ItemType what, int qty) {
         int capacity = std::max(0, maxBeds - occupied);
         accepted = std::min(qty, capacity);
         stocks[ItemType::SickPatient] += accepted;
-        mutex.unlock();
+        stockMutex.unlock();
+        moneyMutex.unlock();
         return accepted;
     } if (what == ItemType::RehabPatient) {
         stocks[ItemType::RehabPatient] += qty;
-        mutex.unlock();
+        stockMutex.unlock();
+        moneyMutex.unlock();
         return qty;
     }
-    mutex.unlock();
+    stockMutex.unlock();
+    moneyMutex.unlock();
     return 0;
 }
 

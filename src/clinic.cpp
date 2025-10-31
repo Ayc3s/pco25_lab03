@@ -4,7 +4,6 @@
 #include <iostream>
 #include <random>
 
-static PcoMutex mutex;
 
 Clinic::Clinic(int id, int fund, std::vector<ItemType> resourcesNeeded)
 : Seller(fund, id), resourcesNeeded(std::move(resourcesNeeded)) {
@@ -45,13 +44,16 @@ void Clinic::run() {
 int Clinic::transfer(ItemType what, int qty) {
     if (what != ItemType::SickPatient) return 0;
 
-    mutex.lock();
+    moneyMutex.lock();
+    stockMutex.lock();
     if (money <= 0 || !unpaidBills.empty()) {
-        mutex.unlock();
+        stockMutex.unlock();
+        moneyMutex.unlock();
         return 0;
     }
     stocks[ItemType::SickPatient] += qty;
-    mutex.unlock();
+    stockMutex.unlock();
+    moneyMutex.unlock();
     return qty;
 }
 
@@ -67,51 +69,64 @@ bool Clinic::hasResourcesForTreatment() const {
 }
 
 void Clinic::payBills() {
-    mutex.lock();
+    moneyMutex.lock();
+    unpaidBillsMutex.lock();
     for (auto it = unpaidBills.begin(); it != unpaidBills.end();) {
         Supplier* s = it->first;
         int amount = it->second;
         if (money >= amount) {
             money -= amount;
-            mutex.unlock();
             s->pay(amount);
-            mutex.lock();
             it = unpaidBills.erase(it);
         } else {
             ++it;
         }
     }
-    mutex.unlock();
+    moneyMutex.unlock();
+    unpaidBillsMutex.unlock();
 }
 
 void Clinic::processNextPatient() {
-    if (stocks[ItemType::SickPatient] <= 0) return;
+    stockMutex.lock();
+    if (stocks[ItemType::SickPatient] <= 0) {
+        stockMutex.unlock();
+        return;
+    }
+    stockMutex.unlock();
 
     if (!hasResourcesForTreatment())
         return;
 
     int salary = getEmployeeSalary(EmployeeType::TreatmentSpecialist);
 
-    if (money < salary) return;
-
-    mutex.lock();
+    moneyMutex.lock();
+    if (money < salary) {
+        moneyMutex.unlock();
+        return;
+    }
     money -= salary;
     nbEmployeesPaid++;
-    mutex.unlock();
+    moneyMutex.unlock();
 
+    stockMutex.lock();
     for (auto res : resourcesNeeded) {
-        mutex.lock();
-        stocks[res]--;
-        mutex.unlock();
+        stocks[res] = std::max(0, stocks[res] - 1);
     }
-    treatOne();
+
+    if (stocks[ItemType::SickPatient] > 0) {
+        stocks[ItemType::SickPatient]--;
+        stocks[ItemType::RehabPatient]++;
+    }
+    stockMutex.unlock();
+
 }
 
+
 void Clinic::sendPatientsToRehab() {
-    mutex.lock();
+    stockMutex.lock();
     int rehabReady = stocks[ItemType::RehabPatient];
     bool hasHosp = !hospitals.empty();
-    mutex.unlock();
+    stockMutex.unlock();
 
     if (rehabReady <= 0 || !hasHosp) return;
 
@@ -120,9 +135,9 @@ void Clinic::sendPatientsToRehab() {
     int transferred = hospital->transfer(ItemType::RehabPatient, 1);
 
     if (transferred > 0) {
-        mutex.lock();
+        stockMutex.lock();
         stocks[ItemType::RehabPatient]--;
-        mutex.unlock();
+        stockMutex.unlock();
 
         if (insurance) {
             int bill = getCostPerService(ServiceType::Treatment);
@@ -133,9 +148,9 @@ void Clinic::sendPatientsToRehab() {
 
 void Clinic::orderResources() {
 
-    mutex.lock();
+    unpaidBillsMutex.lock();
     if (!unpaidBills.empty()) {
-        mutex.unlock();
+        unpaidBillsMutex.unlock();
         return;
     }
 
@@ -146,7 +161,7 @@ void Clinic::orderResources() {
             order.push_back(res);
         }
     }
-    mutex.unlock();
+    unpaidBillsMutex.unlock();
 
     for (auto item : order) {
         Supplier* chosen = nullptr;
@@ -167,10 +182,12 @@ void Clinic::orderResources() {
                 int bill = (cost == unitCost) ? cost : (unitCost * cost);
 
 
-                mutex.lock();
+                stockMutex.lock();
+                unpaidBillsMutex.lock();
                 unpaidBills.emplace_back(chosen, bill);
                 stocks[item] += 1; // on a bien reçu 1 unité
-                mutex.unlock();
+                unpaidBillsMutex.unlock();
+                stockMutex.unlock();
 
                 break;
             }
@@ -185,35 +202,35 @@ void Clinic::treatOne() {
 
     const int salary = getEmployeeSalary(EmployeeType::TreatmentSpecialist);
 
-    mutex.lock();
+    moneyMutex.lock();
     if (money < salary) {
-        mutex.unlock();
+        moneyMutex.unlock();
         return;
     }
 
     money -= salary;
     nbEmployeesPaid++;
-    mutex.unlock();
+    moneyMutex.unlock();
 
     for (auto res : resourcesNeeded) {
-        mutex.lock();
+        stockMutex.lock();
         stocks[res]--;
-        mutex.unlock();
+        stockMutex.unlock();
     }
 
-    mutex.lock();
+    stockMutex.lock();
     if (stocks[ItemType::SickPatient] > 0) {
         stocks[ItemType::SickPatient]--;
         stocks[ItemType::RehabPatient]++;
     }
-    mutex.unlock();
+    stockMutex.unlock();
 }
 
 
 void Clinic::pay(int bill) {
-    mutex.lock();
+    moneyMutex.lock();
     money += bill;
-    mutex.unlock();
+    moneyMutex.unlock();
 }
 
 Supplier *Clinic::chooseRandomSupplier(ItemType item) {

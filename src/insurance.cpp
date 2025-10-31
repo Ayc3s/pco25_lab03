@@ -2,7 +2,6 @@
 #include "costs.h"
 #include <pcosynchro/pcothread.h>
 
-static PcoMutex mutex;
 
 Insurance::Insurance(int uniqueId, int fund) : Seller(fund, uniqueId) {}
 
@@ -27,21 +26,22 @@ void Insurance::run() {
 
 void Insurance::receiveContributions() {
 
-    mutex.lock();
+    moneyMutex.lock();
     money += INSURANCE_CONTRIBUTION;
-    mutex.unlock();
+    moneyMutex.unlock();
 }
 
 void Insurance::invoice(int bill, Seller* who) {
-    mutex.lock();
+    stockMutex.lock();
     unpaidBills.emplace_back(who, bill);
-    mutex.unlock();
+    stockMutex.unlock();
 }
 
 void Insurance::payBills() {
     std::vector<std::pair<Seller*, int>> toPay;
 
-    mutex.lock();
+    moneyMutex.lock();
+    stockMutex.lock();
     for (auto& [seller, amount] : unpaidBills) {
         if (money >= amount) {
             money -= amount;
@@ -52,7 +52,8 @@ void Insurance::payBills() {
     unpaidBills.erase(std::remove_if(unpaidBills.begin(), unpaidBills.end(),
                                      [](const auto& p){ return p.second < 0; }),
                       unpaidBills.end());
-    mutex.unlock();
+    stockMutex.unlock();
+    moneyMutex.unlock();
 
     for (auto& [seller, amount] : toPay) {
         seller->pay(amount);

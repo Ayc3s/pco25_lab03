@@ -66,6 +66,9 @@ int getEmployeeSalary(EmployeeType employee);
  *        involved in the simulation. Handles funds, inventory, and inter-seller exchanges.
  */
 class Seller {
+protected:
+    PcoMutex moneyMutex;
+    PcoMutex stockMutex;
 public:
     /**
      * @brief Constructs a Seller with initial funds and unique identifier.

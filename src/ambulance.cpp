@@ -3,7 +3,6 @@
 #include "costs.h"
 #include <pcosynchro/pcothread.h>
 
-static PcoMutex mutex;
 
 Ambulance::Ambulance(int id, int fund,
                      std::vector<ItemType> resourcesSupplied,
@@ -34,46 +33,46 @@ void Ambulance::sendPatients() {
 
     int nbPatientsToTransfer = 1 + rand() % 5;
     int available = 0;
-    mutex.lock();
+    stockMutex.lock();
     available = stocks[ItemType::SickPatient];
-    mutex.unlock();
+    stockMutex.unlock();
     if (available <= 0) return;
 
     const int salary = getEmployeeSalary(EmployeeType::EmergencyStaff);
-    mutex.lock();
+    moneyMutex.lock();
     if (money < salary) {
-        mutex.unlock();
+        moneyMutex.unlock();
         return;
     }
     money -= salary;
     nbEmployeesPaid += 1;
-    mutex.unlock();
+    moneyMutex.unlock();
 
     Seller* hospital = chooseRandomSeller(hospitals);
     int toSend = std::min(nbPatientsToTransfer, available);
     int accepted = hospital->transfer(ItemType::SickPatient, toSend);
 
     if (accepted > 0) {
-        mutex.lock();
+        stockMutex.lock();
         stocks[ItemType::SickPatient] -= accepted;
-        mutex.unlock();
+        stockMutex.unlock();
 
         if (insurance) {
             insurance->invoice(accepted * getCostPerService(ServiceType::Transport), this);
         }
     } else {
-        mutex.lock();
+        moneyMutex.lock();
         money += salary;
         nbEmployeesPaid -= 1;
-        mutex.unlock();
+        moneyMutex.unlock();
     }
 }
 
 
 void Ambulance::pay(int bill) {
-    mutex.lock();
+    moneyMutex.lock();
     money += bill;
-    mutex.unlock();
+    moneyMutex.unlock();
 }
 
 void Ambulance::setHospitals(std::vector<Seller*> h) {

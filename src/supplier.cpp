@@ -3,7 +3,6 @@
 #include <pcosynchro/pcothread.h>
 #include <iostream>
 
-static PcoMutex mutex;
 
 Supplier::Supplier(int uniqueId, int fund, std::vector<ItemType> resourcesSupplied)
     : Seller(fund, uniqueId), resourcesSupplied(resourcesSupplied) {
@@ -33,7 +32,8 @@ void Supplier::attemptToProduceResource() {
 
     const int salary = getEmployeeSalary(EmployeeType::Supplier);
 
-    mutex.lock();
+    moneyMutex.lock();
+    stockMutex.lock();
     if (money < salary) return;
 
     money -= salary;
@@ -41,29 +41,29 @@ void Supplier::attemptToProduceResource() {
     ItemType item = getRandomItemFromStock();
 
     stocks[item] +=1;
-    mutex.unlock();
+    stockMutex.unlock();
+    moneyMutex.unlock();
 }
 
 int Supplier::buy(ItemType it, int qty) {
 
     if (!sellsResource(it) || qty <=0) return 0;
 
+    stockMutex.lock();
     int sold = 0;
-
-    mutex.lock();
     int& st = stocks[it];
     sold = std::min(qty,st);
     st -= sold;
-    mutex.unlock();
+    stockMutex.unlock();
 
     return sold * getCostPerUnit(it);
 }
 
 void Supplier::pay(int bill) {
 
-    mutex.lock();
+    moneyMutex.lock();
     money += bill;
-    mutex.unlock();
+    moneyMutex.unlock();
 }
 
 int Supplier::getMaterialCost() {
