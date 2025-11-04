@@ -31,8 +31,11 @@ void Ambulance::run() {
 void Ambulance::sendPatients() {
     if (hospitals.empty()) return;
 
+    // on détermine aléatoirement combien de patients on souhaite transférer
     int nbPatientsToTransfer = 1 + rand() % 5;
     int available = 0;
+
+
     stockMutex.lock();
     available = stocks[ItemType::SickPatient];
     stockMutex.unlock();
@@ -40,10 +43,14 @@ void Ambulance::sendPatients() {
 
     const int salary = getEmployeeSalary(EmployeeType::EmergencyStaff);
     moneyMutex.lock();
+
+    // Si les fonds actuels ne permettent pas de payer
     if (money < salary) {
         moneyMutex.unlock();
         return;
     }
+
+    // on paye et on incrémente le nombre d'employé payé
     money -= salary;
     nbEmployeesPaid += 1;
     moneyMutex.unlock();
@@ -61,6 +68,8 @@ void Ambulance::sendPatients() {
             insurance->invoice(accepted * getCostPerService(ServiceType::Transport), this);
         }
     } else {
+        // Si aucun hôpital n’a accepté le transfert,
+        // on annule le paiement du salaire
         moneyMutex.lock();
         money += salary;
         nbEmployeesPaid -= 1;

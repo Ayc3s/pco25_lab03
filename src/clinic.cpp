@@ -44,6 +44,8 @@ void Clinic::run() {
 int Clinic::transfer(ItemType what, int qty) {
     if (what != ItemType::SickPatient) return 0;
 
+    // section critique pour money et stock
+    // vérification des fonds disponible pour accepter de nouveaux patients ou non
     moneyMutex.lock();
     stockMutex.lock();
     if (money <= 0 || !unpaidBills.empty()) {
@@ -59,6 +61,7 @@ int Clinic::transfer(ItemType what, int qty) {
 
 bool Clinic::hasResourcesForTreatment() const {
 
+  // on vérifie si toute les ressources nécessaires sont la pour le traitement
     for (auto res : resourcesNeeded) {
         auto it = stocks.find(res);
         if (it == stocks.end() || it->second <= 0)
@@ -69,17 +72,22 @@ bool Clinic::hasResourcesForTreatment() const {
 }
 
 void Clinic::payBills() {
+
+  // on accède section critique pour les unpaidBill
     moneyMutex.lock();
     unpaidBillsMutex.lock();
+
+    // on parcout toute les unpaidBills
     for (auto it = unpaidBills.begin(); it != unpaidBills.end();) {
         Supplier* s = it->first;
         int amount = it->second;
+        // si clinique a assez d'argent on paye
         if (money >= amount) {
             money -= amount;
             s->pay(amount);
             it = unpaidBills.erase(it);
         } else {
-            ++it;
+            ++it; // sinon on garde pour plus tard
         }
     }
     moneyMutex.unlock();
@@ -87,6 +95,8 @@ void Clinic::payBills() {
 }
 
 void Clinic::processNextPatient() {
+
+  // vérifie si y'a un patient
     stockMutex.lock();
     if (stocks[ItemType::SickPatient] <= 0) {
         stockMutex.unlock();
@@ -94,9 +104,11 @@ void Clinic::processNextPatient() {
     }
     stockMutex.unlock();
 
+    // vérification pour si on a les ressources
     if (!hasResourcesForTreatment())
         return;
 
+    // vérification de si on peut payer le spécialiste
     int salary = getEmployeeSalary(EmployeeType::TreatmentSpecialist);
 
     moneyMutex.lock();
@@ -104,6 +116,7 @@ void Clinic::processNextPatient() {
         moneyMutex.unlock();
         return;
     }
+    // on paye
     money -= salary;
     nbEmployeesPaid++;
     moneyMutex.unlock();
@@ -128,12 +141,15 @@ void Clinic::sendPatientsToRehab() {
     bool hasHosp = !hospitals.empty();
     stockMutex.unlock();
 
+    // si aucun patient + aucun hopital dispo return
     if (rehabReady <= 0 || !hasHosp) return;
 
     Seller* hospital = Seller::chooseRandomSeller(hospitals);
 
+    // Tente de transférer un patient en rééducation.
     int transferred = hospital->transfer(ItemType::RehabPatient, 1);
 
+    // si transfer
     if (transferred > 0) {
         stockMutex.lock();
         stocks[ItemType::RehabPatient]--;
@@ -154,6 +170,7 @@ void Clinic::orderResources() {
         return;
     }
 
+    // liste des ressource a commander
     std::vector<ItemType> order;
     for (auto res : resourcesNeeded) {
         auto it = stocks.find(res);
@@ -163,6 +180,7 @@ void Clinic::orderResources() {
     }
     unpaidBillsMutex.unlock();
 
+    // commande auprès fournisseur
     for (auto item : order) {
         Supplier* chosen = nullptr;
 
@@ -172,15 +190,17 @@ void Clinic::orderResources() {
 
             if (!supplier->sellsResource(item)) continue;
 
+            // on tente d'acheter
             int cost = supplier->buy(item, 1);
 
+
+            // si ok
             if (cost > 0) {
                 chosen = supplier;
 
                 const int unitCost = getCostPerUnit(item);
 
                 int bill = (cost == unitCost) ? cost : (unitCost * cost);
-
 
                 stockMutex.lock();
                 unpaidBillsMutex.lock();
@@ -197,6 +217,8 @@ void Clinic::orderResources() {
 
 
 void Clinic::treatOne() {
+
+  // vérification ressources nécessaires
     if (!hasResourcesForTreatment())
         return;
 
@@ -212,6 +234,7 @@ void Clinic::treatOne() {
     nbEmployeesPaid++;
     moneyMutex.unlock();
 
+    // utilisation du matériel pour le traitement
     for (auto res : resourcesNeeded) {
         stockMutex.lock();
         stocks[res]--;

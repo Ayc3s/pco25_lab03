@@ -34,18 +34,25 @@ void Hospital::transferSickPatientsToClinic() {
     stockMutex.lock();
     sendable = stocks[ItemType::SickPatient];
     if (sendable <= 0) { stockMutex.unlock(); return; }
+
+    // On prépare le transfert et on terie les patient du stocks
     stocks[ItemType::SickPatient] = 0;
     stockMutex.unlock();
 
+    // On choisit une clinique au hasard
     Seller* c = chooseRandomSeller(clinics);
+
+    // on tente de les transférer
     int accepted = c->transfer(ItemType::SickPatient, sendable);
 
+    // si pas accepter, on les remets dans le stock
     if (accepted < sendable) {
         stockMutex.lock();
         stocks[ItemType::SickPatient] += (sendable - accepted);
         stockMutex.unlock();
     }
 
+    // si accepter, on gère la bill
     if (accepted > 0 && insurance != nullptr) {
         int bill = accepted * getCostPerService(ServiceType::PreTreatmentStay);
         insurance->invoice(bill, this);
@@ -57,10 +64,13 @@ void Hospital::updateRehab() {
     stockMutex.lock();
     leaving = stocks[ItemType::RehabPatient];
     if (leaving <= 0) { stockMutex.unlock(); return; }
+
+    // tout les patients en réeducation quitent l'hopital
     stocks[ItemType::RehabPatient] = 0;
     nbFreed += leaving;
     stockMutex.unlock();
 
+    // on envoie facture
     if (insurance != nullptr) {
         insurance->invoice(leaving * getCostPerService(ServiceType::Rehab), this);
     }
@@ -86,6 +96,8 @@ int Hospital::transfer(ItemType what, int qty) {
     int accepted = 0;
     moneyMutex.lock();
     stockMutex.lock();
+
+    // cas 1 transfert de patients malades vers l’hopital.
     if (what == ItemType::SickPatient) {
         if (money <= 0) {
             stockMutex.unlock();
@@ -93,6 +105,7 @@ int Hospital::transfer(ItemType what, int qty) {
             return 0;
         }
 
+        // calcul du nombre de lit dispo pour savoir si on peut les accepter
         int occupied = stocks[ItemType::SickPatient] + stocks[ItemType::RehabPatient];
         int capacity = std::max(0, maxBeds - occupied);
         accepted = std::min(qty, capacity);
@@ -100,6 +113,8 @@ int Hospital::transfer(ItemType what, int qty) {
         stockMutex.unlock();
         moneyMutex.unlock();
         return accepted;
+
+      // cas 2 transfert de patients en rééducation.
     } if (what == ItemType::RehabPatient) {
         stocks[ItemType::RehabPatient] += qty;
         stockMutex.unlock();

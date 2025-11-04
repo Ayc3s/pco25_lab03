@@ -34,13 +34,17 @@ void Supplier::attemptToProduceResource() {
 
     moneyMutex.lock();
     stockMutex.lock();
+
+    //si on peut pas payer, on return
     if (money < salary) return;
 
     money -= salary;
     nbEmployeesPaid +=1;
-    ItemType item = getRandomItemFromStock();
 
+    // on produit aleatoirement un item et on update le stock
+    ItemType item = getRandomItemFromStock();
     stocks[item] +=1;
+
     stockMutex.unlock();
     moneyMutex.unlock();
 }
@@ -50,12 +54,18 @@ int Supplier::buy(ItemType it, int qty) {
     if (!sellsResource(it) || qty <=0) return 0;
 
     stockMutex.lock();
+
     int sold = 0;
+
+    // combien on peut en vendre
     int& st = stocks[it];
     sold = std::min(qty,st);
+
+    // on retire la quantité vendue
     st -= sold;
     stockMutex.unlock();
 
+    // retourne le prix total de la vente
     return sold * getCostPerUnit(it);
 }
 

@@ -26,6 +26,7 @@ void Insurance::run() {
 
 void Insurance::receiveContributions() {
 
+
     moneyMutex.lock();
     money += INSURANCE_CONTRIBUTION;
     moneyMutex.unlock();
