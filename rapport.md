@@ -1,6 +1,6 @@
 # PCO LAB03 - BADER SANTOS
 
-`autheur` : Gabriel Bader, Mauros Santos
+`autheur` : Gabriel Bader, Mauro Santos
 
 # Introduction
 
@@ -14,9 +14,10 @@ Ce rapport présente les choix de conception du labo3 effectués pour la gestion
 ## Mutex
 
 Nous avons décidé d'implémenter les mutex en tant qu'attributs de classe afin de compartimentaliser les ressources accessibles.
-En d'autre mots, on protège des catégories d'accès comme `unpaidBill`, `moneyMutex` ou encore `stockMutex`.
+Nous avons commencé ajouter `moneyMutex` et `stockMutex` dans la classe seller à fin de protèger les resources critiques `money`et `stock` respectivement.
+Dans le cas de `clinic`  nous avons aussi ajouté `unpaidBillsMutex` à fin de protèger le tableau de `unpaidbills` (dans `Insurance` nous avons utilisé le `stockMutex` pour éviter d'avoir un mutex déclaré dans le vide)
 
-### Exemple class
+### Seller class
 
 ~~~ c++
 class Seller {
@@ -115,7 +116,7 @@ void Ambulance::sendPatients() {
 
 ~~~
 
-> *A ajouter aussi que toute nos fonctions rendent leurs mutex avant d'en appeler une autre. Voir le code complet pour plus d'exemple*
+> *A ajouter aussi que toute nos fonctions rendent leurs mutex avant d'en appeler une autre. Voir le code complet pour plus d'exemples*
 
 ## Test
 
