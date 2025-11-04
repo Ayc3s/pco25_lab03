@@ -115,8 +115,7 @@ void Ambulance::sendPatients() {
 
 ~~~
 
-> *A ajouter aussi que toute nos fonctions rendent leurs mutex avant d'en appeler une autre*
-> voir le code complet pour plus d'exemple
+> *A ajouter aussi que toute nos fonctions rendent leurs mutex avant d'en appeler une autre. Voir le code complet pour plus d'exemple*
 
 ## Test
 
