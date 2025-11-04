@@ -13,7 +13,7 @@ Ce rapport présente les choix de conception du labo3 effectués pour la gestion
 
 ## Mutex
 
-Nous avons décidé d'implémenter les mutex en tant qu'attributs privés de classe afin de compartimentaliser les ressources accessibles.
+Nous avons décidé d'implémenter les mutex en tant qu'attributs de classe afin de compartimentaliser les ressources accessibles.
 En d'autre mots, on protège des catégories d'accès comme `unpaidBill`, `moneyMutex` ou encore `stockMutex`.
 
 ### Exemple class
