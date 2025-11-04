@@ -119,7 +119,7 @@ void Ambulance::sendPatients() {
 
 ## Test
 
-Pour la partie test, nous avons éstimé que les tests déjà implémenté teste suffisament notre implémentation.
+Pour la partie test, nous avons éstimé que les tests déjà implémenté sont suffisant pour tester notre implémentation.
 Donc nous n'en n'avons pas ajouté.
 
 
