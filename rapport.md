@@ -65,7 +65,7 @@ En reprenant l'exemple de insurance.cpp, on peut voir que notre implémentation 
 ## Séction critique
 
 Toujours dans l'optique d'optimiser et de ne pas verrouiller des ressources, nous avons fait attention de garder les sections critiques les plus courtes possible.
-Pour trouver les sections critiques, nous avons analyser et trouver les sections de code ou plusieurs acteurs accedent en même temps aux mêmes ressources. Et dans un second temps protégé par le mutex adéquat.
+Pour trouver les sections critiques, nous avons analyser et trouver les sections de code ou plusieurs threads accedent en même temps aux mêmes ressources. Et dans un second temps protégé par le mutex adéquat.
 
 ### Exemple ambule.cpp
 
