@@ -44,7 +44,6 @@ void Clinic::run() {
 int Clinic::transfer(ItemType what, int qty) {
     if (what != ItemType::SickPatient) return 0;
 
-    // section critique pour money et stock
     // vérification des fonds disponible pour accepter de nouveaux patients ou non
     moneyMutex.lock();
     stockMutex.lock();
@@ -73,7 +72,6 @@ bool Clinic::hasResourcesForTreatment() const {
 
 void Clinic::payBills() {
 
-  // on accède section critique pour les unpaidBill
     moneyMutex.lock();
     unpaidBillsMutex.lock();
 
